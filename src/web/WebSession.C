@@ -1116,9 +1116,16 @@ void WebSession::processQueuedEvents(WebSession::Handler& handler)
 void WebSession::Handler::release()
 {
   if (haveLock()) {
-    session_->processQueuedEvents(*this);
-    if (session_->triggerUpdate_)
-      session_->pushUpdates();
+    try {
+      session_->processQueuedEvents(*this);
+      if (session_->triggerUpdate_) {
+        session_->pushUpdates();
+      }
+    } catch (std::exception& e) {
+      session_->mutex().unlock();
+      attachThreadToHandler(prevHandler_);
+      RETHROW(e);
+    }
     session_->mutex().unlock();
   }
 
