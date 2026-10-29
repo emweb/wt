@@ -1,10 +1,10 @@
 # Doxygen theme
 
-Wt uses version 2.1.0 of [Doxygen Awesome](https://jothepro.github.io/doxygen-awesome-css/),
+Wt uses version 2.5.0 of [Doxygen Awesome](https://jothepro.github.io/doxygen-awesome-css/),
 licensed under the MIT license:
 
 ```
-Copyright (c) 2021 jothepro
+Copyright (c) 2021 - 2023 jothepro
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
