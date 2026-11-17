@@ -200,6 +200,13 @@ void JavaScriptEvent::get(const WebRequest& request, const std::string& se)
   response = getStringParameter(request, concat(s, seLength, "response"));
 
   int uean = parseIntParameter(request, concat(s, seLength, "an"), 0);
+
+  int parameterCount = request.getParameterMap().size();
+  if (parameterCount < uean) {
+    LOG_ERROR("User event argument count (" << uean << ") exceeds parameter count (" << parameterCount << "). Using parameter count instead.");
+    uean = parameterCount;
+  }
+
   userEventArgs.clear();
   for (int i = 0; i < uean; ++i) {
     userEventArgs.push_back
