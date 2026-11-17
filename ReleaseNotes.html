@@ -32,6 +32,14 @@ behaviour.
     <br/>
     This issue can be mitigated by disabling WebSocket in the <code>wt_config.xml</code> configuration file (which is the default).
   </dd>
+  <dt>CVE ???</dt>
+  <dd>
+    Fixed a vulnerability with JavaScript events that could be exploited for DoS attacks by sending a message with a signal pretending
+    to have a very large number of arguments. See
+    <a href="https://redmine.emweb.be/issues/14968" target="_blank">Issue #14968</a> for more details.
+    <br/>
+    We recommend anyone vulnerable to DoS attacks to upgrade live deployments of his application to the latest Wt version.
+  </dd>
 </dl>
 
 <p>Wt 4.15.1 is a patch release that addresses the following issue:</p>
