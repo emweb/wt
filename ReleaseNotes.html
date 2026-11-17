@@ -22,6 +22,18 @@ behaviour.
 
 <h2>Release 4.15.1 (TBD)</h2>
 
+<dl class="section note">
+  <h3>Vulnerabilities</h3>
+  <dt>CVE ???</dt>
+  <dd>
+    Fixed a server crash that would happen if a WebSocket key without any number was provided during the handshake using the WebSocket protocol 0.
+    This could easily be triggered by a malicious client and result in a server crash (DoS vulnerability). See
+    <a href="https://redmine.emweb.be/issues/14969" target="_blank">Issue #14969</a> for more details.
+    <br/>
+    This issue can be mitigated by disabling WebSocket in the <code>wt_config.xml</code> configuration file (which is the default).
+  </dd>
+</dl>
+
 <p>Wt 4.15.1 is a patch release that addresses the following issue:</p>
 
 <ul>
