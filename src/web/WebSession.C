@@ -3287,7 +3287,7 @@ void WebSession::processSignal(EventSignalBase *s, const std::string& se,
     break;
   case SignalKind::Dynamic:
     JavaScriptEvent jsEvent;
-    jsEvent.get(request, se);
+    jsEvent.get(request, se, s->argumentCount());
     s->processDynamic(jsEvent);
 
     // ! handler.request() may be 0 now, if there was a

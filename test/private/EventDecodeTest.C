@@ -301,3 +301,38 @@ BOOST_AUTO_TEST_CASE( EventDecodeTest_userEventArgsLimitedToParameterCount )
 
   BOOST_CHECK_EQUAL(jsEvent.userEventArgs.size(), parameterCount);
 }
+
+// Verifies that JavaScriptEvent::get() limits userEventArgs to the configured
+// maximum when the "an" count exceeds it, even if more parameters are present.
+BOOST_AUTO_TEST_CASE( EventDecodeTest_userEventArgsLimitedToConfiguredMaximum )
+{
+  MockRequest request;
+  const std::string body =
+    "request=jsupdate&"
+    "ackId=-1&"
+    "pageId=1&"
+    "signal=user&"
+    "id=app&"
+    "name=custom&"
+    "an=5&"
+    "a0=first&"
+    "a1=second&"
+    "a2=third&"
+    "a3=fourth&"
+    "a4=fifth";
+  request.setContentLength(static_cast<int64_t>(body.size()));
+  request.setContentType("application/x-www-form-urlencoded");
+  request.requestMethod_ = "POST";
+  request.queryString_ = "wtd=Jacx1tBYN9YMuZ8FIUsvzCJW1u8SshgO";
+  request.in_.str(body);
+
+  Wt::CgiParser parser{1024, 1024};
+  parser.parse(request, Wt::CgiParser::ReadDefault);
+
+  Wt::JavaScriptEvent jsEvent;
+  jsEvent.get(request, "", 2);
+
+  BOOST_REQUIRE_EQUAL(jsEvent.userEventArgs.size(), 2u);
+  BOOST_REQUIRE(jsEvent.userEventArgs[0] == "first");
+  BOOST_REQUIRE(jsEvent.userEventArgs[1] == "second");
+}
