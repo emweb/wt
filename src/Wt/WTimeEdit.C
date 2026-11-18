@@ -205,7 +205,9 @@ void WTimeEdit::render(WFlags<RenderFlag> flags)
 {
   if (flags.test(RenderFlag::Full) && !nativeControl()) {
     // Issue #14575: Allow the popup to be rendered.
-    WApplication::instance()->addGlobalWidget(popup_.get());
+    if (!popup_->parent()) {
+      WApplication::instance()->addGlobalWidget(popup_.get());
+    }
     defineJavaScript();
   }
   WLineEdit::render(flags);
