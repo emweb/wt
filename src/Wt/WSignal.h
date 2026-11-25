@@ -503,12 +503,11 @@ protected:
 
   static const int BIT_NEED_UPDATE = 0;
   static const int BIT_SERVER_EVENT = 1;
-  static const int BIT_EXPOSED = 2;
-  static const int BIT_CAN_AUTOLEARN = 3;
-  static const int BIT_PREVENT_DEFAULT = 4;
-  static const int BIT_PREVENT_PROPAGATION = 5;
-  static const int BIT_IGNORE_BUBBLING = 6;
-  static const int BIT_SIGNAL_SERVER_ANYWAY = 7;
+  static const int BIT_CAN_AUTOLEARN = 2;
+  static const int BIT_PREVENT_DEFAULT = 3;
+  static const int BIT_PREVENT_PROPAGATION = 4;
+  static const int BIT_IGNORE_BUBBLING = 5;
+  static const int BIT_SIGNAL_SERVER_ANYWAY = 6;
 
 #ifdef WT_THREADED
   static std::atomic<unsigned> nextId_;
@@ -524,7 +523,7 @@ protected:
 #endif
   const unsigned id_;
   std::vector<StatelessConnection> connections_;
-  std::bitset<8> flags_;
+  std::bitset<7> flags_;
 
   /*
    * Dummy signal used for knowing if stateless connections are still

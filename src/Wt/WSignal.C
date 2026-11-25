@@ -205,13 +205,10 @@ void EventSignalBase::disconnect(Wt::Signals::connection& conn)
 {
   conn.disconnect();
 
-  if (flags_.test(BIT_EXPOSED))
-    if (!isConnected()) {
-      WApplication *app = WApplication::instance();
-      app->removeExposedSignal(this);
-      flags_.reset(BIT_EXPOSED);
-      setNotExposed();
-    }
+  if (exposedApp_ && !isConnected()) {
+    prepareDestruct();
+    setNotExposed();
+  }
 
   ownerRepaint();
 }
@@ -357,9 +354,8 @@ void EventSignalBase::exposeSignal()
   /*
    * - BIT_SERVER_EVENT indicates whether the signal invokes a server-side
    *   event. This is also checked by isExposedSignal().
-   * - BIT_EXPOSED indicates whether the signal is in the WApplication's
-   *   exposed signals list, which is used as a list of signals that require
-   *   stateless slot learning (if BIT_AUTOLEARN).
+   * - exposedApp_ is set when the signal is registered for stateless
+   *   slot learning.
    *
    * The difference is only signals in those widgets that are used to
    * render a WViewWidget: they are not exposed but need learning
@@ -377,8 +373,6 @@ void EventSignalBase::exposeSignal()
   WApplication *app = WApplication::instance();
 
   app->addExposedSignal(this);
-
-  flags_.set(BIT_EXPOSED);
 
   if (app->exposeSignals())
     flags_.set(BIT_SERVER_EVENT);
