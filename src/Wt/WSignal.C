@@ -133,7 +133,7 @@ EventSignalBase::createUserEventCall(const std::string& jsObject,
 
   result << javaScript();
 
-  if (flags_.test(BIT_SERVER_EVENT)) {
+  if (isExposedSignal()) {
     WApplication *app = WApplication::instance();
 
     std::string senderId = encodeCmd();
@@ -218,7 +218,7 @@ void EventSignalBase::disconnect(Wt::Signals::connection& conn)
 
 bool EventSignalBase::isExposedSignal() const
 {
-  return flags_.test(BIT_SERVER_EVENT);
+  return exposedApp_ && flags_.test(BIT_SERVER_EVENT) && owner();
 }
 
 bool EventSignalBase::canAutoLearn() const
@@ -355,7 +355,8 @@ bool EventSignalBase::isConnected() const
 void EventSignalBase::exposeSignal()
 {
   /*
-   * - BIT_SERVER_EVENT indicates whether the signal invokes a server-side event
+   * - BIT_SERVER_EVENT indicates whether the signal invokes a server-side
+   *   event. This is also checked by isExposedSignal().
    * - BIT_EXPOSED indicates whether the signal is in the WApplication's
    *   exposed signals list, which is used as a list of signals that require
    *   stateless slot learning (if BIT_AUTOLEARN).
@@ -368,8 +369,7 @@ void EventSignalBase::exposeSignal()
     return;
   }
 
-  // cheap catch: if it generates a server event, for sure it is also exposed
-  if (flags_.test(BIT_SERVER_EVENT)) {
+  if (isExposedSignal()) {
     ownerRepaint();
     return;
   }
