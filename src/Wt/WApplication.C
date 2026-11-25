@@ -1011,10 +1011,8 @@ WApplication::decodeExposedSignal(const std::string& signalName) const
 {
   SignalMap::const_iterator i = exposedSignals_.find(signalName);
 
-  if (i != exposedSignals_.end()) {
-    return i->second;
-  } else
-    return nullptr;
+  EventSignalBase *signal = i != exposedSignals_.end() ? i->second : nullptr;
+  return signal && signal->owner() ? signal : nullptr;
 }
 
 std::string WApplication::encodeSignal(const std::string& objectId,

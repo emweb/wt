@@ -106,6 +106,10 @@ EventSignalBase::createUserEventCall(const std::string& jsObject,
                                      std::initializer_list<std::string> args)
   const
 {
+  if (!owner()) {
+    return std::string();
+  }
+
   /*
    * If we aren't connected yet to anything, assume we will be later to
    * a server-side signal, and expose the signal now.
@@ -360,6 +364,10 @@ void EventSignalBase::exposeSignal()
    * render a WViewWidget: they are not exposed but need learning
    */
 
+  if (!owner()) {
+    return;
+  }
+
   // cheap catch: if it generates a server event, for sure it is also exposed
   if (flags_.test(BIT_SERVER_EVENT)) {
     ownerRepaint();
@@ -381,7 +389,9 @@ void EventSignalBase::exposeSignal()
 void EventSignalBase::ownerRepaint()
 {
   flags_.set(BIT_NEED_UPDATE, true);
-  owner()->signalConnectionsChanged();
+  if (auto *object = owner()) {
+    object->signalConnectionsChanged();
+  }
 }
 
 void EventSignalBase::processNonLearnedStateless() const
