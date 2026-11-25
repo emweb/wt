@@ -1553,6 +1553,7 @@ private:
   EventSignalList eventSignals_;
   std::vector<EventSignalBase*> jsignals_;
   void removeJSignal(EventSignalBase *signal);
+  void updateJSignalIds();
 
   WWidget *parent_;
 

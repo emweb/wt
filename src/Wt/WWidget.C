@@ -571,6 +571,15 @@ void WWidget::removeJSignal(EventSignalBase *signal)
 }
 #endif
 
+void WWidget::updateJSignalIds()
+{
+  for (EventSignalBase *signal : jsignals_) {
+    if (signal->exposedApp_) {
+      signal->exposedApp_->addExposedSignal(signal);
+    }
+  }
+}
+
 bool WWidget::isGlobalWidget() const
 {
   return flags_.test(BIT_GLOBAL_WIDGET);

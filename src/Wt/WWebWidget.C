@@ -176,23 +176,12 @@ void WWebWidget::setId(const std::string& id)
   if (!otherImpl_)
     otherImpl_.reset(new OtherImpl(this));
 
-  WApplication* app = WApplication::instance();
-  for (std::size_t i = 0; i < jsignals_.size(); ++i) {
-    EventSignalBase* signal = jsignals_[i];
-    if (signal->isExposedSignal())
-      app->removeExposedSignal(signal);
-  }
-
   if (!id_)
     id_.reset(new std::string());
 
   *id_ = id;
 
-  for (std::size_t i = 0; i < jsignals_.size(); ++i) {
-    EventSignalBase* signal = jsignals_[i];
-    if (signal->isExposedSignal())
-      app->addExposedSignal(signal);
-  }
+  updateJSignalIds();
 }
 
 void WWebWidget::setSelectable(bool selectable)
