@@ -6,11 +6,33 @@
  */
 #include <boost/test/unit_test.hpp>
 
+#include <Wt/Test/WTestEnvironment.h>
+#include <Wt/WApplication.h>
+#include <Wt/WContainerWidget.h>
+#include <Wt/WJavaScript.h>
 #include <Wt/WObject.h>
 #include <Wt/WSignal.h>
 
 #include <iostream>
 #include <functional>
+
+BOOST_AUTO_TEST_CASE( javascript_signal_can_outlive_its_widget )
+{
+  Wt::Test::WTestEnvironment environment;
+  Wt::WApplication app(environment);
+
+  auto widget = std::make_unique<Wt::WContainerWidget>();
+  Wt::JSignal<> signal(widget.get(), "changed");
+  signal.connect([] { });
+
+  BOOST_REQUIRE(signal.isExposedSignal());
+
+  widget.reset();
+
+  BOOST_CHECK(signal.owner() == nullptr);
+  BOOST_CHECK(!signal.isExposedSignal());
+  BOOST_CHECK(signal.createCall({}).empty());
+}
 
 BOOST_AUTO_TEST_CASE( test_signals1 )
 {
