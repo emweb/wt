@@ -23,6 +23,7 @@
 namespace Wt {
 
 class JSlot;
+class WApplication;
 class SlotLearnerInterface;
 class WStatelessSlot;
 class JavaScriptEvent;
@@ -534,6 +535,9 @@ protected:
   static void free(void *s);
 
 private:
+  WApplication *exposedApp_ = nullptr;
+  std::string exposedId_;
+
   /*
    * Our own list of connections to process them in a custom way.
    */
