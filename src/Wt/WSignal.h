@@ -479,7 +479,14 @@ public:
   void connect(JSlot& slot);
   void connect(const std::string& function);
 
-  WObject *owner() const { return owner_; }
+  WObject *owner() const
+  {
+#ifndef WT_TARGET_JAVA
+    return owner_.get();
+#else
+    return owner_;
+#endif
+  }
   void ownerRepaint();
 
 protected:
@@ -510,7 +517,11 @@ protected:
 #endif // WT_THREADED
 
   const char *name_;
+#ifndef WT_TARGET_JAVA
+  Core::observing_ptr<WObject> owner_;
+#else
   WObject *owner_;
+#endif
   const unsigned id_;
   std::vector<StatelessConnection> connections_;
   std::bitset<8> flags_;
