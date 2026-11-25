@@ -451,6 +451,13 @@ WApplication::~WApplication()
   }
   timerRoot_ = nullptr;
 
+  // Some signals can outlive the application and its registry.
+  for (const auto& entry : exposedSignals_) {
+    if (auto *signal = entry.second) {
+      signal->exposedApp_ = nullptr;
+    }
+  }
+
   // First remove all children owned by this WApplication (issue #6282)
   if (domRoot_) {
     auto domRoot = domRoot_.get();

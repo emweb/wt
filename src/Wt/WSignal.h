@@ -547,6 +547,7 @@ private:
   void processAutoLearnStateless(SlotLearnerInterface *learner);
   virtual void processDynamic(const JavaScriptEvent& e) const = 0;
 
+  friend class WApplication;
   friend class WStatelessSlot;
   friend class WebRenderer;
   friend class WebSession;
