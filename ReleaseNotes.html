@@ -26,6 +26,11 @@ behaviour.
 
 <ul>
   <li>
+    <a href="https://redmine.emweb.be/issues/15009" target="_blank">Issue #15009</a>:
+    corrected <a href="classWt_1_1JSignal.html" target="_blank">JSignal</a>'s behavior when its owner was removed.
+    It was possible that the signal remained exposed in the <a href="classWt_1_1WApplication.html" target="_blank">WApplication</a>'s signal list would remain for too long, leading to a server crash.
+  </li>
+  <li>
     <a href="https://redmine.emweb.be/issues/14978" target="_blank">Issue #14978</a>:
     fixed a crash when opening a popup after re-rendering and destroying a
     <a href="classWt_1_1WDateEdit.html" target="_blank">WDateEdit</a> or
