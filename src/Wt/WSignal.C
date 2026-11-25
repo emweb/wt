@@ -10,6 +10,7 @@
 #include "Wt/WApplication.h"
 #include "Wt/WStatelessSlot.h"
 #include "Wt/WJavaScriptSlot.h"
+#include "Wt/WWidget.h"
 
 #include "WebUtils.h"
 #include "WebSession.h"
@@ -262,18 +263,20 @@ bool EventSignalBase::bubblingIgnored() const
 
 void EventSignalBase::prepareDestruct()
 {
-  // uses virtual method encodeCmd()
-  if (flags_.test(BIT_EXPOSED)) {
-    WApplication *app = WApplication::instance();
-    if (app)
-      app->removeExposedSignal(this);
-    flags_.reset(BIT_EXPOSED);
+  if (exposedApp_) {
+    exposedApp_->removeExposedSignal(this);
   }
 }
 
 EventSignalBase::~EventSignalBase()
 {
   prepareDestruct();
+
+  if (!name_) {
+    if (auto *widget = dynamic_cast<WWidget *>(owner())) {
+      widget->removeJSignal(this);
+    }
+  }
 
   for (unsigned i = 0; i < connections_.size(); ++i) {
     if (connections_[i].ok())

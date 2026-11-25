@@ -560,6 +560,7 @@ private:
 
   friend class WApplication;
   friend class WStatelessSlot;
+  friend class WWidget;
   friend class WebRenderer;
   friend class WebSession;
 };

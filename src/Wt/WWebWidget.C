@@ -264,8 +264,7 @@ WWebWidget::~WWebWidget()
 #endif // WT_TARGET_JAVA
 
   // Run destructors in this order (same as Wt 3), some destructors
-  // rely on otherImpl_ (loadToolTip_ JSignal destructor unexposes signal,
-  // which calls id(), which looks at otherImpl_)
+  // rely on otherImpl_.
   transientImpl_.reset();
   layoutImpl_.reset();
   lookImpl_.reset();

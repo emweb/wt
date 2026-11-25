@@ -1552,6 +1552,7 @@ private:
 
   EventSignalList eventSignals_;
   std::vector<EventSignalBase*> jsignals_;
+  void removeJSignal(EventSignalBase *signal);
 
   WWidget *parent_;
 
@@ -1575,6 +1576,7 @@ private:
   virtual WWebWidget *webWidget() = 0;
 
   friend class WebRenderer;
+  friend class EventSignalBase;
   friend class WAbstractArea;
   friend class WAbstractItemView;
   friend class WApplication;
