@@ -23,6 +23,7 @@
 namespace Wt {
 
 class JSlot;
+class WApplication;
 class SlotLearnerInterface;
 class WStatelessSlot;
 class JavaScriptEvent;
@@ -478,7 +479,14 @@ public:
   void connect(JSlot& slot);
   void connect(const std::string& function);
 
-  WObject *owner() const { return owner_; }
+  WObject *owner() const
+  {
+#ifndef WT_TARGET_JAVA
+    return owner_.get();
+#else
+    return owner_;
+#endif
+  }
   void ownerRepaint();
 
 protected:
@@ -495,12 +503,11 @@ protected:
 
   static const int BIT_NEED_UPDATE = 0;
   static const int BIT_SERVER_EVENT = 1;
-  static const int BIT_EXPOSED = 2;
-  static const int BIT_CAN_AUTOLEARN = 3;
-  static const int BIT_PREVENT_DEFAULT = 4;
-  static const int BIT_PREVENT_PROPAGATION = 5;
-  static const int BIT_IGNORE_BUBBLING = 6;
-  static const int BIT_SIGNAL_SERVER_ANYWAY = 7;
+  static const int BIT_CAN_AUTOLEARN = 2;
+  static const int BIT_PREVENT_DEFAULT = 3;
+  static const int BIT_PREVENT_PROPAGATION = 4;
+  static const int BIT_IGNORE_BUBBLING = 5;
+  static const int BIT_SIGNAL_SERVER_ANYWAY = 6;
 
 #ifdef WT_THREADED
   static std::atomic<unsigned> nextId_;
@@ -509,10 +516,14 @@ protected:
 #endif // WT_THREADED
 
   const char *name_;
+#ifndef WT_TARGET_JAVA
+  Core::observing_ptr<WObject> owner_;
+#else
   WObject *owner_;
+#endif
   const unsigned id_;
   std::vector<StatelessConnection> connections_;
-  std::bitset<8> flags_;
+  std::bitset<7> flags_;
 
   /*
    * Dummy signal used for knowing if stateless connections are still
@@ -534,6 +545,9 @@ protected:
   static void free(void *s);
 
 private:
+  WApplication *exposedApp_ = nullptr;
+  std::string exposedId_;
+
   /*
    * Our own list of connections to process them in a custom way.
    */
@@ -543,7 +557,9 @@ private:
   void processAutoLearnStateless(SlotLearnerInterface *learner);
   virtual void processDynamic(const JavaScriptEvent& e) const = 0;
 
+  friend class WApplication;
   friend class WStatelessSlot;
+  friend class WWidget;
   friend class WebRenderer;
   friend class WebSession;
 };

@@ -275,10 +275,16 @@ bool RequestParser::parseCrazyWebSocketKey(const buffer_string& k,
     else if (key[i] == ' ')
       ++spaces;
 
-  ::uint64_t n = Wt::Utils::stoll(number);
-
-  if (!spaces)
+  if (!spaces || number.empty()) {
     return false;
+  }
+
+  ::uint64_t n;
+  try {
+    n = Wt::Utils::stoll(number);
+  } catch (...) {
+    return false;
+  }
 
   if (n % spaces == 0) {
     result = n / spaces;

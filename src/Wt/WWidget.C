@@ -3,6 +3,8 @@
  *
  * See the LICENSE file for terms of use.
  */
+#include <algorithm>
+
 #include "Wt/WApplication.h"
 #include "Wt/WException.h"
 #include "Wt/WWidget.h"
@@ -34,6 +36,12 @@ WWidget::WWidget()
 
 WWidget::~WWidget()
 {
+#ifndef WT_TARGET_JAVA
+  for (EventSignalBase *signal : jsignals_) {
+    signal->prepareDestruct();
+  }
+#endif
+
   while (!eventSignals_.empty()) {
     EventSignalBase *s = eventSignals_.front();
     eventSignals_.pop_front();
@@ -551,6 +559,25 @@ WCssTextRule *WWidget::addCssRule(const std::string& selector,
 void WWidget::addJSignal(EventSignalBase* signal)
 {
   jsignals_.push_back(signal);
+}
+
+#ifndef WT_TARGET_JAVA
+void WWidget::removeJSignal(EventSignalBase *signal)
+{
+  auto it = std::find(jsignals_.begin(), jsignals_.end(), signal);
+  if (it != jsignals_.end()) {
+    jsignals_.erase(it);
+  }
+}
+#endif
+
+void WWidget::updateJSignalIds()
+{
+  for (EventSignalBase *signal : jsignals_) {
+    if (signal->exposedApp_) {
+      signal->exposedApp_->addExposedSignal(signal);
+    }
+  }
 }
 
 bool WWidget::isGlobalWidget() const

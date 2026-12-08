@@ -20,10 +20,76 @@ newer version of Wt. It lists changes in the library that may break
 the way you build Wt, the way you configure Wt or the Wt API and
 behaviour.
 
+<h2>Release 4.15.1 (December 7, 2026)</h2>
+
+<dl class="section note">
+  <h3>Vulnerabilities</h3>
+  <dt>CVE ???</dt>
+  <dd>
+    Fixed a vulnerability with JavaScript events that could be exploited for DoS attacks by sending a message with a signal pretending
+    to have a very large number of arguments. See
+    <a href="https://redmine.emweb.be/issues/14968" target="_blank">Issue #14968</a> for more details.
+    <br/>
+    We recommend anyone vulnerable to DoS attacks to upgrade live deployments of his application to the latest Wt version.
+  </dd>
+  <dt>CVE ???</dt>
+  <dd>
+    Fixed a server crash that would happen if a WebSocket key without any number was provided during the handshake using the WebSocket protocol 0.
+    This could easily be triggered by a malicious client and result in a server crash (DoS vulnerability). See
+    <a href="https://redmine.emweb.be/issues/14969" target="_blank">Issue #14969</a> for more details.
+    <br/>
+    This issue can be mitigated by disabling WebSocket in the <code>wt_config.xml</code> configuration file (which is the default).
+  </dd>
+</dl>
+
+<p>Wt 4.15.1 is a patch release that addresses the following issue:</p>
+
+<ul>
+  <li>
+    <a href="https://redmine.emweb.be/issues/14995" target="_blank">Issue #14995</a>:
+    ensured that ownership of <a href="classWt_1_1WMenuItem.html" target="_blank">WMenuItem</a>
+    content it correctly passed, when it is removed from a
+    <a href="classWt_1_1WTabWidget.html" target="_blank">WTabWidget</a>.
+  </li>
+  <li>
+    <a href="https://redmine.emweb.be/issues/14978" target="_blank">Issue #14978</a>:
+    fixed a crash when opening a popup after re-rendering and destroying a
+    <a href="classWt_1_1WDateEdit.html" target="_blank">WDateEdit</a> or
+    <a href="classWt_1_1WTimeEdit.html" target="_blank">WTimeEdit</a>.
+  </li>
+  <li>
+    <a href="https://redmine.emweb.be/issues/14959" target="_blank">Issue #14959</a>:
+    fixed a crash happening when setting an
+    <a href="classWt_1_1WLineEdit.html#a0639ec7e420ba32ffb148303a79fb969" target="_blank">input mask</a> of a single character to a
+    <a href="classWt_1_1WLineEdit.html" target="_blank">WLineEdit</a>.
+  </li>
+  <li>
+    <a href="https://redmine.emweb.be/issues/15009" target="_blank">Issue #15009</a>:
+    corrected <a href="classWt_1_1JSignal.html" target="_blank">JSignal</a>'s behavior when its owner was removed.
+    It was possible that the signal remained exposed in the <a href="classWt_1_1WApplication.html" target="_blank">WApplication</a>'s signal list would remain for too long, leading to a server crash.
+  </li>
+  <li>
+    <a href="https://redmine.emweb.be/issues/15003" target="_blank">Issue #15003</a>:
+    fixed a memory leak happening when an error occurred in an
+    <a href="classWt_1_1Dbo_1_1backend_1_1Sqlite3.html">Sqlite3</a> constructor.
+  </li>
+</ul>
+
+<p>Wt 4.15.1 also comes with the following improvements:</p>
+
+<ul>
+  <li>
+    <a href="https://redmine.emweb.be/issues/14935" target="_blank">Issue #14935</a>:
+    clarified the documentation of
+    <a href="classWt_1_1Dbo_1_1Session.html#a1c75a1701de8ae978e58f2d1e9cad39b" target="_blank">Dbo::Session::discardUnflushed()</a>.
+  </li>
+</ul>
+
 <h2>Release 4.15.0 (October 28, 2026)</h2>
 
 <dl class="section note">
-  <dt>Vulnerability</dt>
+  <h3>Vulnerability</h3>
+  <dt>CVE ???</dt>
   <dd>
     Fixed the possibility to skip MFA when logging in via the register popup of the
     <a href="classWt_1_1Auth_1_1AuthWidget.html" target="_blank">Auth::AuthWidget</a> when registration is enabled (this is not the default). See

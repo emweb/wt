@@ -451,6 +451,13 @@ WApplication::~WApplication()
   }
   timerRoot_ = nullptr;
 
+  // Some signals can outlive the application and its registry.
+  for (const auto& entry : exposedSignals_) {
+    if (auto *signal = entry.second) {
+      signal->exposedApp_ = nullptr;
+    }
+  }
+
   // First remove all children owned by this WApplication (issue #6282)
   if (domRoot_) {
     auto domRoot = domRoot_.get();
@@ -952,21 +959,51 @@ void WApplication::handleJavaScriptError(const std::string& errorText)
 void WApplication::addExposedSignal(Wt::EventSignalBase *signal)
 {
   std::string s = signal->encodeCmd();
-  Utils::insert(exposedSignals_, s, signal);
+#ifndef WT_TARGET_JAVA
+  // Do not change the signal if both the application and owner id
+  // already match.
+  if (signal->exposedApp_ == this && signal->exposedId_ == s) {
+    LOG_INFO("addExposedSignal: " << signal->exposedId_ << " has already been exposed under this name. Not adding it again.");
+    return;
+  }
 
+  // Remove the signal if it is exposed
+  if (signal->exposedApp_) {
+    signal->exposedApp_->removeExposedSignal(signal);
+  }
+
+  if (exposedSignals_.find(s) == exposedSignals_.end()) {
+#else
+  if (signal->exposedApp_ == this) {
+    return;
+  }
+#endif
+    Utils::insert(exposedSignals_, s, signal);
+    signal->exposedApp_ = this;
+#ifndef WT_TARGET_JAVA
+    signal->exposedId_ = s;
+    LOG_DEBUG("addExposedSignal: " << signal->exposedId_);
+  } else {
+    LOG_ERROR("addExposedSignal: " << signal->exposedId_ << " has already been exposed, but under a different name.");
+  }
+#else
   LOG_DEBUG("addExposedSignal: " << s);
+#endif
 }
 
 void WApplication::removeExposedSignal(Wt::EventSignalBase *signal)
 {
+#ifndef WT_TARGET_JAVA
+  const std::string& s = signal->exposedId_;
+#else
   std::string s = signal->encodeCmd();
-
+#endif
   if (exposedSignals_.erase(s)) {
     justRemovedSignals_.insert(s);
-    LOG_DEBUG("removeExposedSignal: " << s);
-  } else {
-    LOG_DEBUG("removeExposedSignal of non-exposed " << s << "??");
   }
+
+  signal->exposedApp_ = nullptr;
+  LOG_DEBUG("removeExposedSignal: " << s);
 }
 
 EventSignalBase *
@@ -974,10 +1011,8 @@ WApplication::decodeExposedSignal(const std::string& signalName) const
 {
   SignalMap::const_iterator i = exposedSignals_.find(signalName);
 
-  if (i != exposedSignals_.end()) {
-    return i->second;
-  } else
-    return nullptr;
+  EventSignalBase *signal = i != exposedSignals_.end() ? i->second : nullptr;
+  return signal && signal->owner() ? signal : nullptr;
 }
 
 std::string WApplication::encodeSignal(const std::string& objectId,
