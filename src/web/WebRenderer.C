@@ -251,20 +251,35 @@ void WebRenderer::letReloadJS(WebResponse& response, WT_MAYBE_UNUSED bool newSes
   response.out() <<
     // Filter out any suspicious parameters to avoid issues around #13970,
     // where the session kill could keep iteratively reloading session.
-    "const pathReplaceRegex = /wtd=[a-zA-Z0-9]*/g;"
-    "let filteredLocation = window.location.href.replace(pathReplaceRegex, '');"
-    "let url = new URL(filteredLocation);"
-    "if (url.search.length === 0) {"
-    "  filteredLocation = filteredLocation.replace('?', '');"
-    "}"
-    "filteredLocation = filteredLocation.replace('&&', '&');"
-    "if (filteredLocation.endsWith('&')) {"
-    "  filteredLocation = filteredLocation.substr(0, filteredLocation.length - 1);"
-    "}"
-    "if (window.Wt) {"
-    "  window.Wt._p_.quit(null);"
-    "}"
-    "window.location.replace(filteredLocation);";
+    "if (window.Wt) window.Wt._p_.quit(null);"
+    "try {"
+      "const current = window.location.href;"
+      "const url = new URL(current);"
+#ifdef WT_DEBUG_JS
+      "console.log('[Wt Debug] Current:', current);"
+      "if (url.searchParams.has('wtd')) {"
+      "  url.searchParams.delete('wtd');"
+      "  const filtered = url.toString();"
+      "  console.log('[Wt Debug] Filtered:', filtered);"
+      "  if (filtered !== current) {"
+      "    console.log('[Wt Debug] replace()'); window.location.replace(filtered);"
+      "  } else {"
+      "    console.log('[Wt Debug] reload()'); window.location.reload(true);"
+      "  }"
+      "} else {"
+      "  console.log('[Wt Debug] No token, reload()');"
+      "  window.location.reload(true);"
+      "}"
+#else
+      "if (url.searchParams.has('wtd')) {"
+      "  url.searchParams.delete('wtd');"
+      "  const filtered = url.toString();"
+      "  (filtered !== current) ? window.location.replace(filtered) : window.location.reload(true);"
+      "} else {"
+      "  window.location.reload(true);"
+      "}"
+#endif // WT_DEBUG_JS
+    "} catch (e) { window.location.reload(true); }";
 }
 
 void WebRenderer::letReloadHTML(WebResponse& response, bool newSession)
