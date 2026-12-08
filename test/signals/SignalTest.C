@@ -6,11 +6,132 @@
  */
 #include <boost/test/unit_test.hpp>
 
+#include <Wt/Test/WTestEnvironment.h>
+#include <Wt/WApplication.h>
+#include <Wt/WContainerWidget.h>
+#include <Wt/WJavaScript.h>
 #include <Wt/WObject.h>
 #include <Wt/WSignal.h>
+#include <Wt/WSslInfo.h>
+
+#include "web/CgiParser.h"
+#include "web/WebSession.h"
 
 #include <iostream>
 #include <functional>
+#include <sstream>
+
+namespace {
+
+class SignalRequest : public Wt::WebResponse
+{
+public:
+  void flush(ResponseState, const WriteCallback&) override { }
+  bool supportsTransferWebSocketResourceSocket() override { return false; }
+  std::istream& in() override { return input; }
+  std::ostream& out() override { return output; }
+  std::ostream& err() override { return errors; }
+  void setRedirect(const std::string&) override { }
+  void setStatus(int status) override { status_ = status; }
+  int status() override { return status_; }
+  void setContentType(const std::string&) override { }
+  void setContentLength(std::int64_t) override { }
+  void addHeader(const std::string&, const std::string&) override { }
+  void insertHeader(const std::string&, const std::string&) override { }
+  const char *envValue(const char *) const override { return nullptr; }
+  const std::string& serverName() const override { return empty_; }
+  const std::string& serverPort() const override { return empty_; }
+  const std::string& scriptName() const override { return empty_; }
+  const char *requestMethod() const override { return "POST"; }
+  const std::string& queryString() const override { return empty_; }
+  const std::string& pathInfo() const override { return empty_; }
+  const std::string& remoteAddr() const override { return empty_; }
+  const char *urlScheme() const override { return "http"; }
+  const char *headerValue(const char *) const override { return nullptr; }
+  std::vector<Wt::Http::Message::Header> headers() const override { return {}; }
+  std::unique_ptr<Wt::WSslInfo> sslInfo(const Wt::Configuration&) const override { return nullptr; }
+  const char *contentType() const override { return "application/x-www-form-urlencoded"; }
+  std::int64_t contentLength() const override { return length; }
+
+  std::istringstream input;
+  std::ostringstream output, errors;
+  std::int64_t length = 0;
+
+private:
+  const std::string empty_;
+  int status_ = 200;
+};
+
+}
+
+BOOST_AUTO_TEST_CASE( javascript_signal_can_outlive_its_widget )
+{
+  Wt::Test::WTestEnvironment environment;
+  Wt::WApplication app(environment);
+
+  auto widget = std::make_unique<Wt::WContainerWidget>();
+  Wt::JSignal<> signal(widget.get(), "changed");
+  signal.connect([] { });
+
+  BOOST_REQUIRE(signal.isExposedSignal());
+
+  widget.reset();
+
+  BOOST_CHECK(signal.owner() == nullptr);
+  BOOST_CHECK(!signal.isExposedSignal());
+  BOOST_CHECK(signal.createCall({}).empty());
+}
+
+BOOST_AUTO_TEST_CASE( notify_ignores_javascript_signal_after_widget_destruction )
+{
+  SignalRequest firstRequest, staleRequest;
+  Wt::Test::WTestEnvironment environment;
+  Wt::WApplication app(environment);
+
+  auto *widget = app.root()->addNew<Wt::WContainerWidget>();
+  const auto widgetId = widget->id();
+  int calls = 0;
+  // Enable stateless slot learning so the renderer inspects the signal's owner.
+  Wt::JSignal<> signal(widget, "changed", true);
+  signal.connect([&calls, widget] {
+    if (++calls == 1)
+      widget->removeFromParent().reset();
+  });
+
+  BOOST_REQUIRE(signal.isExposedSignal());
+
+  auto *handler = Wt::WebSession::Handler::instance();
+  auto *session = handler->session();
+  session->setLoaded();
+
+  // Simulate a notify call, with a JS update
+  // We parse the incoming request, and then pass that on as a WEvent
+  auto notify = [&](SignalRequest& request, unsigned ackId) {
+    const std::string body = "request=jsupdate&signal=user&id=" + widgetId + "&name=changed&an=0&ackId=" + std::to_string(ackId);
+    request.input.str(body);
+    request.length = static_cast<std::int64_t>(body.size());
+
+    Wt::CgiParser parser{1024, 1024};
+    parser.parse(request, Wt::CgiParser::ReadDefault);
+
+    request.setResponseType(Wt::WebResponse::ResponseType::Update);
+    handler->setRequest(&request, &request);
+    session->externalNotify(Wt::WEvent::Impl(handler));
+
+    BOOST_REQUIRE_EQUAL(request.status(), 200);
+    BOOST_REQUIRE(request.output.str().find("._p_.response(") != std::string::npos);
+  };
+
+  // The first update renders after the slot has destroyed the signal's widget.
+  notify(firstRequest, 0);
+  BOOST_REQUIRE_EQUAL(calls, 1);
+  // The widget will have destructed itself.
+  BOOST_CHECK(signal.owner() == nullptr);
+
+  notify(staleRequest, 1);
+  BOOST_CHECK_EQUAL(calls, 1);
+  BOOST_CHECK(signal.owner() == nullptr);
+}
 
 BOOST_AUTO_TEST_CASE( test_signals1 )
 {

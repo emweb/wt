@@ -10,6 +10,7 @@
 #include "Wt/WApplication.h"
 #include "Wt/WStatelessSlot.h"
 #include "Wt/WJavaScriptSlot.h"
+#include "Wt/WWidget.h"
 
 #include "WebUtils.h"
 #include "WebSession.h"
@@ -105,6 +106,10 @@ EventSignalBase::createUserEventCall(const std::string& jsObject,
                                      std::initializer_list<std::string> args)
   const
 {
+  if (!owner()) {
+    return std::string();
+  }
+
   /*
    * If we aren't connected yet to anything, assume we will be later to
    * a server-side signal, and expose the signal now.
@@ -128,7 +133,7 @@ EventSignalBase::createUserEventCall(const std::string& jsObject,
 
   result << javaScript();
 
-  if (flags_.test(BIT_SERVER_EVENT)) {
+  if (isExposedSignal()) {
     WApplication *app = WApplication::instance();
 
     std::string senderId = encodeCmd();
@@ -200,20 +205,17 @@ void EventSignalBase::disconnect(Wt::Signals::connection& conn)
 {
   conn.disconnect();
 
-  if (flags_.test(BIT_EXPOSED))
-    if (!isConnected()) {
-      WApplication *app = WApplication::instance();
-      app->removeExposedSignal(this);
-      flags_.reset(BIT_EXPOSED);
-      setNotExposed();
-    }
+  if (exposedApp_ && !isConnected()) {
+    prepareDestruct();
+    setNotExposed();
+  }
 
   ownerRepaint();
 }
 
 bool EventSignalBase::isExposedSignal() const
 {
-  return flags_.test(BIT_SERVER_EVENT);
+  return exposedApp_ && flags_.test(BIT_SERVER_EVENT) && owner();
 }
 
 bool EventSignalBase::canAutoLearn() const
@@ -262,18 +264,20 @@ bool EventSignalBase::bubblingIgnored() const
 
 void EventSignalBase::prepareDestruct()
 {
-  // uses virtual method encodeCmd()
-  if (flags_.test(BIT_EXPOSED)) {
-    WApplication *app = WApplication::instance();
-    if (app)
-      app->removeExposedSignal(this);
-    flags_.reset(BIT_EXPOSED);
+  if (exposedApp_) {
+    exposedApp_->removeExposedSignal(this);
   }
 }
 
 EventSignalBase::~EventSignalBase()
 {
   prepareDestruct();
+
+  if (!name_) {
+    if (auto *widget = dynamic_cast<WWidget *>(owner())) {
+      widget->removeJSignal(this);
+    }
+  }
 
   for (unsigned i = 0; i < connections_.size(); ++i) {
     if (connections_[i].ok())
@@ -348,17 +352,20 @@ bool EventSignalBase::isConnected() const
 void EventSignalBase::exposeSignal()
 {
   /*
-   * - BIT_SERVER_EVENT indicates whether the signal invokes a server-side event
-   * - BIT_EXPOSED indicates whether the signal is in the WApplication's
-   *   exposed signals list, which is used as a list of signals that require
-   *   stateless slot learning (if BIT_AUTOLEARN).
+   * - BIT_SERVER_EVENT indicates whether the signal invokes a server-side
+   *   event. This is also checked by isExposedSignal().
+   * - exposedApp_ is set when the signal is registered for stateless
+   *   slot learning.
    *
    * The difference is only signals in those widgets that are used to
    * render a WViewWidget: they are not exposed but need learning
    */
 
-  // cheap catch: if it generates a server event, for sure it is also exposed
-  if (flags_.test(BIT_SERVER_EVENT)) {
+  if (!owner()) {
+    return;
+  }
+
+  if (isExposedSignal()) {
     ownerRepaint();
     return;
   }
@@ -366,8 +373,6 @@ void EventSignalBase::exposeSignal()
   WApplication *app = WApplication::instance();
 
   app->addExposedSignal(this);
-
-  flags_.set(BIT_EXPOSED);
 
   if (app->exposeSignals())
     flags_.set(BIT_SERVER_EVENT);
@@ -378,7 +383,9 @@ void EventSignalBase::exposeSignal()
 void EventSignalBase::ownerRepaint()
 {
   flags_.set(BIT_NEED_UPDATE, true);
-  owner()->signalConnectionsChanged();
+  if (auto *object = owner()) {
+    object->signalConnectionsChanged();
+  }
 }
 
 void EventSignalBase::processNonLearnedStateless() const

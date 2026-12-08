@@ -506,7 +506,7 @@ WT_USTRING WLineEdit::inputText(const WT_USTRING& text) const
 }
 
 void WLineEdit::processInputMask() {
-  if (inputMask_[inputMask_.length() - 2] == ';') {
+  if (inputMask_.length() >= 2 && inputMask_[inputMask_.length() - 2] == ';') {
     spaceChar_ = inputMask_[inputMask_.length() - 1];
     inputMask_ = inputMask_.substr(0, inputMask_.length() - 2);
   }
