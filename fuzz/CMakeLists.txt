@@ -10,6 +10,7 @@ ADD_EXECUTABLE(fuzz-uri  fuzz-uri.C)
 ADD_EXECUTABLE(fuzz-xml  fuzz-xml.C)
 ADD_EXECUTABLE(fuzz-http-client fuzz-http-client.C)
 ADD_EXECUTABLE(fuzz-utils fuzz-utils.C)
+ADD_EXECUTABLE(fuzz-websocket fuzz-websocket.C)
 
 TARGET_LINK_LIBRARIES(fuzz-cgi  PRIVATE wt $ENV{LIB_FUZZING_ENGINE})
 TARGET_LINK_LIBRARIES(fuzz-css  PRIVATE wt $ENV{LIB_FUZZING_ENGINE})
@@ -21,6 +22,7 @@ TARGET_LINK_LIBRARIES(fuzz-uri  PRIVATE wt $ENV{LIB_FUZZING_ENGINE})
 TARGET_LINK_LIBRARIES(fuzz-xml  PRIVATE wt $ENV{LIB_FUZZING_ENGINE})
 TARGET_LINK_LIBRARIES(fuzz-http-client PRIVATE wt $ENV{LIB_FUZZING_ENGINE})
 TARGET_LINK_LIBRARIES(fuzz-utils PRIVATE wt $ENV{LIB_FUZZING_ENGINE})
+TARGET_LINK_LIBRARIES(fuzz-websocket PRIVATE wt wthttp $ENV{LIB_FUZZING_ENGINE})
 
 # fuzz-http uses libwthttp's internal headers, whose layout depends on these;
 # match the definitions libwthttp is built with (see src/http/CMakeLists.txt).
