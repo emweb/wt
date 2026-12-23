@@ -3475,6 +3475,127 @@ BOOST_AUTO_TEST_CASE( dbo_test47 )
   }
 }
 
+BOOST_AUTO_TEST_CASE( dbo_test48a )
+{
+  // In FlushMode::Manual, discardUnflushed() discards objects that
+  // were added but not flushed yet.
+  DboFixture f;
+  dbo::Session &session = *f.session_;
+
+  // The session only holds a raw pointer to a queued object, so keep
+  // it alive. Declared after the fixture, so it is destroyed first.
+  dbo::ptr<E> e;
+
+  session.setFlushMode(dbo::FlushMode::Manual);
+
+  {
+    dbo::Transaction t(session);
+    e = session.addNew<E>("discarded");
+
+    // No query in between: a query flushes, also in FlushMode::Manual.
+    session.discardUnflushed();
+  }
+
+  {
+    dbo::Transaction t(session);
+    session.flush();
+
+    BOOST_REQUIRE(session.find<E>().resultList().size() == 0);
+    BOOST_REQUIRE(e.id() == dbo::dbo_traits<E>::invalidId());
+  }
+
+  session.setFlushMode(dbo::FlushMode::Auto);
+}
+
+BOOST_AUTO_TEST_CASE( dbo_test48b )
+{
+  // In FlushMode::Auto, discardUnflushed() does not discard objects
+  // that were added but not flushed yet; ptr::remove() does.
+  DboFixture f;
+  dbo::Session &session = *f.session_;
+
+  BOOST_REQUIRE(session.flushMode() == dbo::FlushMode::Auto);
+
+  dbo::ptr<E> e;
+
+  {
+    dbo::Transaction t(session);
+    e = session.addNew<E>("kept");
+    session.discardUnflushed();
+
+    BOOST_REQUIRE(e.isDirty());
+    BOOST_REQUIRE(e.id() == dbo::dbo_traits<E>::invalidId());
+  } // The commit flushes, and inserts e.
+
+  BOOST_REQUIRE(!e.isDirty());
+  BOOST_REQUIRE(e.id() != dbo::dbo_traits<E>::invalidId());
+
+  {
+    dbo::Transaction t(session);
+    dbo::ptr<E> removed = session.addNew<E>("removed");
+    removed.remove();
+  }
+
+  {
+    dbo::Transaction t(session);
+    BOOST_REQUIRE(session.find<E>().resultList().size() == 1);
+
+    dbo::ptr<E> kept = session.find<E>().resultValue();
+    BOOST_REQUIRE(kept == e);
+    BOOST_REQUIRE(kept->name == "kept");
+  }
+}
+
+BOOST_AUTO_TEST_CASE( dbo_test48c )
+{
+  // In both flush modes, discardUnflushed() discards unflushed
+  // modifications and removals of persisted objects.
+  DboFixture f;
+  dbo::Session &session = *f.session_;
+
+  {
+    dbo::Transaction t(session);
+    session.addNew<E>("original");
+  }
+
+  // Auto last, so that the test ends in the default flush mode.
+  for (dbo::FlushMode mode : { dbo::FlushMode::Manual,
+                               dbo::FlushMode::Auto }) {
+    const char *modeName
+      = mode == dbo::FlushMode::Manual ? "Manual" : "Auto";
+    BOOST_TEST_CONTEXT("FlushMode::" << modeName) {
+      session.setFlushMode(mode);
+
+      {
+        dbo::Transaction t(session);
+
+        // Load first: a query flushes, also in FlushMode::Manual.
+        dbo::ptr<E> e = session.find<E>().resultValue();
+        BOOST_REQUIRE(e);
+
+        e.modify()->name = "modified";
+        BOOST_REQUIRE(e.isDirty());
+        session.discardUnflushed();
+        BOOST_REQUIRE(!e.isDirty());
+        BOOST_REQUIRE(e->name == "original");
+
+        e.remove();
+        BOOST_REQUIRE(e.isTransient());
+        session.discardUnflushed();
+        BOOST_REQUIRE(!e.isTransient());
+      }
+
+      // The query flushes any change that would still be pending.
+      {
+        dbo::Transaction t(session);
+        dbo::ptr<E> e = session.find<E>().resultValue();
+        BOOST_REQUIRE(e);
+        BOOST_REQUIRE(e->name == "original");
+      }
+    }
+  }
+}
+
 BOOST_AUTO_TEST_CASE( dbo_test_datetime_before_epoch )
 {
   using namespace std::chrono_literals;

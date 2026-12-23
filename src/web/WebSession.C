@@ -1116,9 +1116,16 @@ void WebSession::processQueuedEvents(WebSession::Handler& handler)
 void WebSession::Handler::release()
 {
   if (haveLock()) {
-    session_->processQueuedEvents(*this);
-    if (session_->triggerUpdate_)
-      session_->pushUpdates();
+    try {
+      session_->processQueuedEvents(*this);
+      if (session_->triggerUpdate_) {
+        session_->pushUpdates();
+      }
+    } catch (std::exception& e) {
+      session_->mutex().unlock();
+      attachThreadToHandler(prevHandler_);
+      RETHROW(e);
+    }
     session_->mutex().unlock();
   }
 
@@ -3287,7 +3294,7 @@ void WebSession::processSignal(EventSignalBase *s, const std::string& se,
     break;
   case SignalKind::Dynamic:
     JavaScriptEvent jsEvent;
-    jsEvent.get(request, se);
+    jsEvent.get(request, se, s->argumentCount());
     s->processDynamic(jsEvent);
 
     // ! handler.request() may be 0 now, if there was a

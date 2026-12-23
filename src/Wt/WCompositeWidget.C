@@ -66,6 +66,7 @@ const std::string WCompositeWidget::id() const
 void WCompositeWidget::setId(const std::string& id)
 {
   impl_->setId(id);
+  updateJSignalIds();
 }
 
 WWidget *WCompositeWidget::find(const std::string& name)

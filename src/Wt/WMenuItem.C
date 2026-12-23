@@ -593,24 +593,25 @@ WWidget *WMenuItem::contentsInStack() const
 
 std::unique_ptr<WWidget> WMenuItem::removeContents()
 {
+  WWidget *stackedContents = contentsInStack();
   auto contents = oContents_.get();
+  auto result = std::move(uContents_);
   oContents_.reset();
 
-  WWidget *c = contentsInStack();
+  if (stackedContents) {
+    auto detached = stackedContents->removeFromParent();
 
-  if (c) {
-    /* Remove from stack */
-    std::unique_ptr<WWidget> w = c->parent()->removeWidget(c);
+    if (stackedContents == contents) {
+      return detached;
+    }
 
-    if (oContentsContainer_)
-      return oContentsContainer_->removeWidget(contents);
-    else
-      return w;
-  } else {
-    auto result = std::move(uContents_);
-    uContents_.reset();
-    return result;
+    // Lazy contents are either still owned by the item or inside the wrapper.
+    if (!result && detached && contents) {
+      return detached->removeWidget(contents);
+    }
   }
+
+  return result;
 }
 
 std::unique_ptr<WWidget> WMenuItem::takeContentsForStack()

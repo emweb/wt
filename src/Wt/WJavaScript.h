@@ -374,10 +374,7 @@ JSignal<A...>::JSignal(WObject *object,
 }
 
 template <typename... A>
-JSignal<A...>::~JSignal()
-{
-  prepareDestruct();
-}
+JSignal<A...>::~JSignal() = default;
 
 template <typename... A>
 const std::string JSignal<A...>::encodeCmd() const

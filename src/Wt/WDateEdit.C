@@ -340,7 +340,9 @@ void WDateEdit::render(WFlags<RenderFlag> flags)
 {
   if (flags.test(RenderFlag::Full) && !nativeControl()) {
     // Issue #14575: Allow the popup to be rendered.
-    WApplication::instance()->addGlobalWidget(popup_.get());
+    if (!popup_->parent()) {
+      WApplication::instance()->addGlobalWidget(popup_.get());
+    }
     defineJavaScript();
     std::shared_ptr<WDateValidator> dv = dateValidator();
     if (dv) {

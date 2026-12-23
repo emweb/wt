@@ -112,7 +112,7 @@ public:
 
   std::vector<std::string> userEventArgs;
 
-  void get(const WebRequest& request, const std::string& se);
+  void get(const WebRequest& request, const std::string& se, int maxArgs = 1000);
 
   JavaScriptEvent();
 };

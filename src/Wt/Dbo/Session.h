@@ -464,20 +464,27 @@ public:
    * unflushed modifications. This is a catch-all solution for a
    * StaleObjectException.
    *
+   * Objects that were added but not flushed yet are not affected.
+   *
    * If a \p tableName is given, then only objects of that table are
    * reread.
    *
-   * \sa ptr::reread()
+   * \sa ptr::reread(), discardUnflushed()
    */
   void rereadAll(const char *tableName = nullptr);
 
   /*! \brief Discards all unflushed changes.
    *
-   * This method is useful when the flushMode() is set to Manual. It discards
-   * all Dbo-objects which were added to the session and rereads all existing
-   * Dbo-objects.
+   * This method is mainly useful when the flushMode() is set to
+   * FlushMode::Manual. It discards the objects that were added to the
+   * session but not flushed yet, and rereads all persisted objects.
    *
-   * \sa setFlushMode()
+   * \note In FlushMode::Auto, the default, objects that were added but
+   *       not flushed yet are <i>not</i> discarded: they are still
+   *       saved on the next flush, and this method is equivalent to
+   *       rereadAll(). Use ptr::remove() to undo such an addition.
+   *
+   * \sa setFlushMode(), rereadAll(), ptr::remove()
    */
   void discardUnflushed();
 

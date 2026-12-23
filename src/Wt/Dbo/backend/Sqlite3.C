@@ -510,11 +510,6 @@ Sqlite3::Sqlite3(const std::string& db)
   dateTimeStorage_[static_cast<unsigned>(SqlDateTimeType::DateTime)]
     = DateTimeStorage::ISO8601AsText;
 
-  int err = sqlite3_open(conn_.c_str(), &db_);
-
-  if (err != SQLITE_OK)
-    throw Sqlite3Exception(sqlite3_errmsg(db_));
-
   init();
 }
 
@@ -529,19 +524,34 @@ Sqlite3::Sqlite3(const Sqlite3& other)
     = other
     .dateTimeStorage_[static_cast<unsigned>(SqlDateTimeType::DateTime)];
 
-  int err = sqlite3_open(conn_.c_str(), &db_);
-
-  if (err != SQLITE_OK)
-    throw Sqlite3Exception(sqlite3_errmsg(db_));
-
   init();
 }
 
 void Sqlite3::init()
 {
-  executeSql("pragma foreign_keys = ON");
+  int err = sqlite3_open(conn_.c_str(), &db_);
 
-  sqlite3_busy_timeout(db_, 1000);
+  /*
+   * Issue #15003:
+   * sqlite3_open() allocates a connection handle even when it fails,
+   * and that handle must still be released with sqlite3_close(). The
+   * constructor throws in that case, so the destructor never runs and
+   * the handle would otherwise leak.
+   */
+  try {
+    if (err != SQLITE_OK) {
+      throw Sqlite3Exception(sqlite3_errmsg(db_));
+    }
+
+    executeSql("pragma foreign_keys = ON");
+    sqlite3_busy_timeout(db_, 1000);
+  } catch (...) {
+    sqlite3_close(db_);
+    db_ = nullptr;
+    throw;
+  }
+
+  // Do not add any more code here. Add it in the try block above.
 }
 
 Sqlite3::~Sqlite3()

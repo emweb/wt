@@ -86,6 +86,7 @@ IF(ENABLE_LIBWTTEST)
     widgets/WPopupMenuTest.C
     widgets/WSpinBoxTest.C
     widgets/WStackedWidgetTest.C
+    widgets/WTabWidgetTest.C
     widgets/WTemplateTest.C
     widgets/WTextTest.C
     widgets/WTimeEditTest.C

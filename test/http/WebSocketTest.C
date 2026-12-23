@@ -621,6 +621,16 @@ public:
       new WebSocketClient(port_, host_, sessionId));
   }
 
+  unsigned short port() const
+  {
+    return port_;
+  }
+
+  const std::string& host() const
+  {
+    return host_;
+  }
+
 private:
   TemporaryConfiguration configuration_;
   std::unique_ptr<Wt::WServer> server_;
@@ -703,4 +713,44 @@ BOOST_AUTO_TEST_CASE( websocket_message_and_close_frames )
 
   client->sendClose();
   requireWebSocketFrame(client->readFrame(), 0x8, std::string());
+}
+
+BOOST_AUTO_TEST_CASE( websocket_protocol0_key_without_digits_closes_connection )
+{
+  WebSocketFixture fixture;
+
+  std::ostringstream request;
+  request << "GET /?request=ws HTTP/1.1\r\n"
+          << "Host: " << fixture.host() << "\r\n"
+          << "Origin: http://" << fixture.host() << "\r\n"
+          << "Upgrade: WebSocket\r\n"
+          << "Connection: Upgrade\r\n"
+          << "Sec-WebSocket-Key1: abcdef\r\n"
+          << "Sec-WebSocket-Key2: 1 1\r\n"
+          << "\r\n"
+          << "12345678";
+
+  TimedConnection connection(fixture.port());
+  connection.write(request.str());
+  BOOST_CHECK_NO_THROW(connection.readUntilClose());
+}
+
+BOOST_AUTO_TEST_CASE( websocket_protocol0_key_too_large_closes_connection )
+{
+  WebSocketFixture fixture;
+
+  std::ostringstream request;
+  request << "GET /?request=ws HTTP/1.1\r\n"
+          << "Host: " << fixture.host() << "\r\n"
+          << "Origin: http://" << fixture.host() << "\r\n"
+          << "Upgrade: WebSocket\r\n"
+          << "Connection: Upgrade\r\n"
+          << "Sec-WebSocket-Key1: 99999999999999999999 1\r\n"
+          << "Sec-WebSocket-Key2: 1 1\r\n"
+          << "\r\n"
+          << "12345678";
+
+  TimedConnection connection(fixture.port());
+  connection.write(request.str());
+  BOOST_CHECK_NO_THROW(connection.readUntilClose());
 }

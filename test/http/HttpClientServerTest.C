@@ -8,6 +8,9 @@
 #include <boost/test/unit_test.hpp>
 
 #include <Wt/WApplication.h>
+#include <Wt/WConfig.h>
+#include <Wt/WContainerWidget.h>
+#include <Wt/WJavaScript.h>
 #include <Wt/WLink.h>
 #include <Wt/WResource.h>
 #include <Wt/WServer.h>
@@ -19,11 +22,16 @@
 
 #include <web/Configuration.h>
 
+#include "Wt/cpp17/filesystem.hpp"
+
 #include <chrono>
 #include <condition_variable>
+#include <fstream>
 #include <future>
+#include <memory>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 using namespace Wt;
 
@@ -919,4 +927,103 @@ BOOST_AUTO_TEST_CASE( http_server_clean_close )
       delete clients[i];
     }
   }
+}
+
+namespace {
+
+  const std::string UserArgsOwnerId = "userArgsOwner";
+  const std::string UserArgsSignalName = "userArgs";
+  // More arguments than the default limit of 1000, so the limit is what
+  // determines how many arguments are kept.
+  constexpr int SentUserArgCount = 1000;
+
+  // Records the userEventArgs produced by JavaScriptEvent::get(). JSignal<>
+  // only unmarshals its declared arguments, so processDynamic is overridden
+  // to see the full list.
+  class UserArgsSignal : public JSignal<std::string, std::string, std::string, std::string, std::string, std::string> {
+  public:
+    UserArgsSignal(WObject* owner, const std::string& name,
+                   const std::shared_ptr<std::vector<std::string>>& received)
+      : JSignal<std::string, std::string, std::string, std::string, std::string, std::string>(owner, name), received_(received) { }
+
+    int argumentCount() const override {
+      return JSignal<std::string, std::string, std::string, std::string, std::string, std::string>::argumentCount();
+    }
+
+  private:
+    void processDynamic(const JavaScriptEvent& e) const override {
+      *received_ = e.userEventArgs;
+    }
+
+    std::shared_ptr<std::vector<std::string>> received_;
+  };
+
+  class UserArgsApp : public WApplication {
+  public:
+    UserArgsApp(const WEnvironment& env,
+                const std::shared_ptr<std::vector<std::string>>& received,
+                int& argumentCount)
+      : WApplication(env)
+    {
+      auto owner = root()->addNew<WContainerWidget>();
+      owner->setId(UserArgsOwnerId);
+
+      signal_ = std::make_unique<UserArgsSignal>(owner, UserArgsSignalName, received);
+      // Connecting exposes the signal so the request can be dispatched to it.
+      signal_->connect([]() { });
+      argumentCount = signal_->argumentCount();
+    }
+
+  private:
+    std::unique_ptr<UserArgsSignal> signal_;
+  };
+
+}
+
+BOOST_AUTO_TEST_CASE( user_event_ignore_extra_args_sent )
+{
+  Server server;
+  server.configuration().setBootstrapMethod(Configuration::Progressive);
+
+  auto received = std::make_shared<std::vector<std::string>>();
+  int argumentCount;
+  server.addEntryPoint(EntryPointType::Application,
+                       [received, &argumentCount](const WEnvironment& env) {
+                         return std::make_unique<UserArgsApp>(env, received, argumentCount);
+                       });
+  BOOST_REQUIRE(server.start());
+
+  // Initial GET request to establish session
+  Client client;
+  client.get("http://" + server.address() + "/");
+  client.waitDone();
+  BOOST_REQUIRE(!client.err());
+  BOOST_REQUIRE(client.message().status() == 200);
+
+  BOOST_REQUIRE(!server.sessions().empty());
+  std::string sessionId = server.sessions()[0].sessionId;
+
+  // Send a signal with too many arguments
+  std::string url = "http://" + server.address() + "/?wtd=" + sessionId
+    + "&js=no&signal=user&id=" + UserArgsOwnerId + "&name=" + UserArgsSignalName
+    + "&an=" + std::to_string(SentUserArgCount);
+  for (int i = 0; i < SentUserArgCount; ++i)
+    url += "&a" + std::to_string(i) + "=v" + std::to_string(i);
+
+  client.post(url, Http::Message());
+  client.waitDone();
+  BOOST_REQUIRE(!client.err());
+  BOOST_REQUIRE(client.message().status() == 200);
+
+  // Sanity check
+  BOOST_REQUIRE(argumentCount < SentUserArgCount);
+
+  // Check that only the expected number of arguments are used
+  BOOST_REQUIRE_EQUAL(received->size(), static_cast<size_t>(argumentCount));
+  BOOST_TEST((*received)[0] == "v0");
+  BOOST_TEST((*received)[1] == "v1");
+  BOOST_TEST((*received)[2] == "v2");
+  BOOST_TEST((*received)[3] == "v3");
+  BOOST_TEST((*received)[4] == "v4");
+  BOOST_TEST((*received)[5] == "v5");
 }

@@ -126,7 +126,7 @@ Touch::Touch(long long identifier,
 JavaScriptEvent::JavaScriptEvent()
 { }
 
-void JavaScriptEvent::get(const WebRequest& request, const std::string& se)
+void JavaScriptEvent::get(const WebRequest& request, const std::string& se, int maxArgs)
 {
   std::string s = se;
   int seLength = se.length();
@@ -200,6 +200,17 @@ void JavaScriptEvent::get(const WebRequest& request, const std::string& se)
   response = getStringParameter(request, concat(s, seLength, "response"));
 
   int uean = parseIntParameter(request, concat(s, seLength, "an"), 0);
+
+  int parameterCount = request.getParameterMap().size();
+  if (parameterCount < uean) {
+    LOG_ERROR("User event argument count (" << uean << ") exceeds parameter count (" << parameterCount << "). Using parameter count instead.");
+    uean = parameterCount;
+  }
+  if (uean > maxArgs) {
+    LOG_ERROR("User event argument count (" << uean << ") exceeds the expected argument count (" << maxArgs << "). Only the first " << maxArgs << " arguments will be used.");
+    uean = maxArgs;
+  }
+
   userEventArgs.clear();
   for (int i = 0; i < uean; ++i) {
     userEventArgs.push_back

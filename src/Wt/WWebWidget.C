@@ -176,23 +176,12 @@ void WWebWidget::setId(const std::string& id)
   if (!otherImpl_)
     otherImpl_.reset(new OtherImpl(this));
 
-  WApplication* app = WApplication::instance();
-  for (std::size_t i = 0; i < jsignals_.size(); ++i) {
-    EventSignalBase* signal = jsignals_[i];
-    if (signal->isExposedSignal())
-      app->removeExposedSignal(signal);
-  }
-
   if (!id_)
     id_.reset(new std::string());
 
   *id_ = id;
 
-  for (std::size_t i = 0; i < jsignals_.size(); ++i) {
-    EventSignalBase* signal = jsignals_[i];
-    if (signal->isExposedSignal())
-      app->addExposedSignal(signal);
-  }
+  updateJSignalIds();
 }
 
 void WWebWidget::setSelectable(bool selectable)
@@ -264,8 +253,7 @@ WWebWidget::~WWebWidget()
 #endif // WT_TARGET_JAVA
 
   // Run destructors in this order (same as Wt 3), some destructors
-  // rely on otherImpl_ (loadToolTip_ JSignal destructor unexposes signal,
-  // which calls id(), which looks at otherImpl_)
+  // rely on otherImpl_.
   transientImpl_.reset();
   layoutImpl_.reset();
   lookImpl_.reset();

@@ -7,6 +7,7 @@
 #include <boost/test/unit_test.hpp>
 
 #include <Wt/WApplication.h>
+#include <Wt/WContainerWidget.h>
 #include <Wt/WCalendar.h>
 #include <Wt/WDate.h>
 #include <Wt/WDateEdit.h>
@@ -15,6 +16,7 @@
 
 #include <web/DomElement.h>
 
+#include <algorithm>
 #include <memory>
 
 BOOST_AUTO_TEST_CASE( dateedit_validator_changed1 )
@@ -204,4 +206,36 @@ BOOST_AUTO_TEST_CASE( WDateEdit_setNativeControl_enable_change_format )
   BOOST_REQUIRE(domElement->getAttribute("max") == "");
 
   delete domElement;
+}
+
+BOOST_AUTO_TEST_CASE( WDateEdit_popup_registered_once_after_reattachment )
+{
+  // Regression test for issue #14978.
+  // The date editor registers its calendar popup as a global widget.
+  // Reattaching and rendering the editor must not register the popup twice,
+  // as duplicate registrations can cause crashes during widget destruction.
+  Wt::Test::WTestEnvironment environment;
+  Wt::WApplication app(environment);
+
+  auto root = app.root();
+  auto domRoot = app.domRoot();
+  const auto initialChildCount = domRoot->children().size();
+
+  auto dateEdit = std::make_unique<Wt::WDateEdit>();
+  dateEdit->setNativeControl(false);
+  auto edit = root->addWidget(std::move(dateEdit));
+
+  // Initial render registers the calendar popup.
+  std::unique_ptr<Wt::DomElement> dom(edit->createSDomElement(&app));
+  BOOST_REQUIRE_EQUAL(domRoot->children().size(), initialChildCount + 1);
+
+  // Reattach and render the same editor.
+  edit = root->addWidget(root->removeWidget(edit));
+  dom.reset(edit->createSDomElement(&app));
+  BOOST_CHECK_EQUAL(domRoot->children().size(), initialChildCount + 1);
+
+  // Destroying the editor must unregister its popup.
+  dom.reset();
+  root->removeWidget(edit);
+  BOOST_CHECK_EQUAL(domRoot->children().size(), initialChildCount);
 }
