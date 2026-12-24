@@ -6,10 +6,12 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <cstring>
 #include <string>
 #include <vector>
 
 #include <Wt/Utils.h>
+#include "web/WebUtils.h"
 
 #define kMaxInputLength 5120
 
@@ -31,6 +33,13 @@
  * entry check within the quality-gate window (no magic values, no
  * checksums, no length fields gating these APIs), so corpus work would be
  * zero-value.
+ *
+ * Extension (run 2): op families 8-11 add WebUtils' own numeric/string
+ * parsing that no harness reached before (WebUtils.C was ~57% dark):
+ * the stol/stoul/stoll/stoull/stoi/stod/stof request-parameter converters
+ * (custom prefix/errno handling on attacker text), round_js_str (JS
+ * number formatting used in rendered output), eraseWord, and the
+ * allowed-chars urlEncode variant.
  */
 
 namespace {
@@ -56,7 +65,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *Data, size_t Size)
   std::vector<unsigned char> bytes(Data + 1, Data + Size);
   const std::string key = input.substr(0, input.size() / 2);
 
-  switch (op % 8) {
+  switch (op % 12) {
   case 0:
     absorb(Wt::Utils::md5(input));
     absorb(Wt::Utils::sha1(input));
@@ -93,6 +102,40 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *Data, size_t Size)
       absorb(Wt::Utils::guessImageMimeTypeData(bytes));
       std::vector<unsigned char> payload = bytes;
       absorb(Wt::Utils::createDataUrl(payload, "image/png"));
+    } catch (...) {
+    }
+    break;
+  case 8:
+    /* request-parameter numeric converters: prefix/errno handling on
+     * attacker text; invalid input throws, which is the documented
+     * behaviour and out of scope here */
+    try { sink += static_cast<std::size_t>(Wt::Utils::stol(input) & 0xff); } catch (...) {}
+    try { sink += static_cast<std::size_t>(Wt::Utils::stoul(input) & 0xff); } catch (...) {}
+    try { sink += static_cast<std::size_t>(Wt::Utils::stoll(input) & 0xff); } catch (...) {}
+    try { sink += static_cast<std::size_t>(Wt::Utils::stoull(input) & 0xff); } catch (...) {}
+    try { sink += static_cast<std::size_t>(Wt::Utils::stoi(input) & 0xff); } catch (...) {}
+    try { sink += static_cast<std::size_t>(Wt::Utils::stod(input)); } catch (...) {}
+    try { sink += static_cast<std::size_t>(Wt::Utils::stof(input)); } catch (...) {}
+    break;
+  case 9: {
+    /* JS number formatting used by rendered output */
+    double d = 0.0;
+    std::memcpy(&d, bytes.data(), bytes.size() < 8 ? bytes.size() : 8);
+    char buf[64];
+    const int digits = static_cast<int>(op % 17);
+    sink += static_cast<std::size_t>(
+      std::string(Wt::Utils::round_js_str(d, digits, buf)) .size());
+    break;
+  }
+  case 10:
+    /* word removal used by text processing */
+    absorb(Wt::Utils::eraseWord(input, key));
+    break;
+  case 11:
+    try {
+      /* WebUtils' allowed-chars urlEncode variant (only the WT_API-marked
+       * WebUtils entry points are exported from the library). */
+      absorb(Wt::Utils::urlEncode(input, key));
     } catch (...) {
     }
     break;
