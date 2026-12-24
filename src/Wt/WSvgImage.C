@@ -776,12 +776,25 @@ WTextItem WSvgImage::measureText(const WString& text, double maxWidth,
                                  bool wordWrap)
 {
   Wt::WApplication *app = Wt::WApplication::instance();
+#ifdef FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION
+  /* Null-app fallback for the fuzz build: server-side font metrics need
+   * an application instance. */
+  if (!app) {
+    return WTextItem(text, 0.0);
+  }
+#endif
   return app->serverSideFontMetrics()->measureText(painter()->font(), text, maxWidth, wordWrap);
 }
 
 WFontMetrics WSvgImage::fontMetrics()
 {
   Wt::WApplication *app = Wt::WApplication::instance();
+#ifdef FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION
+  /* Null-app fallback for the fuzz build. */
+  if (!app) {
+    return WFontMetrics(painter()->font(), 0.0, 0.0, 0.0);
+  }
+#endif
   return app->serverSideFontMetrics()->fontMetrics(painter()->font());
 }
 
