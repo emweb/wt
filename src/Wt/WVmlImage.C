@@ -49,7 +49,15 @@ namespace {
 
   int myzround(double a, bool doScale = true) {
     Wt::WApplication *app = Wt::WApplication::instance();
+#ifdef FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION
+    /* Painting without an enclosing WApplication session is exercised by
+     * the fuzz build; fall back to unscaled coordinates instead of
+     * dereferencing a null instance (mirrors the null-app handling in
+     * WCanvasPaintDevice). */
+    double dpiScale = (doScale && app) ? app->environment().dpiScale() : 1.0;
+#else
     double dpiScale = doScale ? app->environment().dpiScale() : 1.0;
+#endif
     return static_cast<int>(dpiScale * ( (Z * a) - Z/2 + 0.5 ));
   }
 
@@ -563,7 +571,14 @@ void WVmlImage::drawText(const WRectF& rect,
 
   Wt::WApplication *app = Wt::WApplication::instance();
   Wt::WFont textFont(painter()->font());
+#ifdef FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION
+  /* Null-app fallback for the fuzz build (see myzround()). */
+  if (app) {
+    textFont.setSize(textFont.sizeLength() * app->environment().dpiScale());
+  }
+#else
   textFont.setSize(textFont.sizeLength() * app->environment().dpiScale());
+#endif
 
   std::string cssFont = textFont.cssText(false);
   std::size_t i = cssFont.find(',');
@@ -591,12 +606,25 @@ WTextItem WVmlImage::measureText(const WString& text, double maxWidth,
                                  bool wordWrap)
 {
   Wt::WApplication *app = Wt::WApplication::instance();
+#ifdef FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION
+  /* Null-app fallback for the fuzz build: server-side font metrics need
+   * an application instance. */
+  if (!app) {
+    return WTextItem(text, 0.0);
+  }
+#endif
   return app->serverSideFontMetrics()->measureText(painter()->font(), text, maxWidth, wordWrap);
 }
 
 WFontMetrics WVmlImage::fontMetrics()
 {
   Wt::WApplication *app = Wt::WApplication::instance();
+#ifdef FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION
+  /* Null-app fallback for the fuzz build. */
+  if (!app) {
+    return WFontMetrics(painter()->font(), 0.0, 0.0, 0.0);
+  }
+#endif
   return app->serverSideFontMetrics()->fontMetrics(painter()->font());
 }
 
