@@ -13,6 +13,8 @@
 #include <poll.h>
 #include <unistd.h>
 #include <cstring>
+#include <cstdlib>
+#include <fstream>
 #include <memory>
 #include <string>
 
@@ -41,12 +43,52 @@
  * header parsing and message reassembly, protocol-logic errors,
  * pathological blowups on crafted framing, leaks on connection churn.
  *
+ * Wt disables WebSockets in its default configuration
+ * (src/web/Configuration.C resets webSockets_ to false; the `web-sockets`
+ * property is the only switch — wthttp itself supports WebSockets, only
+ * the fcgi/isapi connectors force them off). A WWebSocketResource
+ * deployed on a server with the property unset is *unreachable*
+ * (WServer::addResource logs a warning and every upgrade is answered
+ * with 400 bad_request in Connection::handleReadRequest0). The harness
+ * therefore enables the property through a server configuration file
+ * before start(), mirroring a production deployment that turns
+ * WebSockets on.
+ *
  * No seed corpus: the post-handshake bytes are the wire format itself,
  * so plain mutation reaches every frame-parse path within seconds —
  * seeds would be zero-value.
  */
 
 namespace {
+
+/* One-shot server configuration enabling the `web-sockets` property
+ * (<application-settings> requires the `location` attribute). Consumed
+ * through the `--config=` server argument: the connector passes it to
+ * WServer::setConfiguration(), and the Wt configuration (created eagerly
+ * inside the wthttp WServer constructor) parses this XML. The connector
+ * itself never opens the file. */
+const char *const kConfigPath = "/tmp/wt-fuzz-websocket-config.xml";
+const char *const kConfigXml =
+  "<server>\n"
+  "  <application-settings location=\"*\">\n"
+  "    <web-sockets>true</web-sockets>\n"
+  "  </application-settings>\n"
+  "</server>\n";
+
+/* Writes the configuration file *before* the WServer member below is
+ * constructed: the wthttp constructor consumes the configuration
+ * eagerly (setServerConfiguration() -> configuration()), so writing it
+ * in the Server constructor body would be too late. Member-declaration
+ * order guarantees this runs first. WT_CONFIG_XML is set as well so the
+ * locateConfigFile() fallback resolves the same file. */
+struct WsConfigWriter {
+  WsConfigWriter()
+  {
+    std::ofstream cfg(kConfigPath, std::ios::binary | std::ios::trunc);
+    cfg << kConfigXml;
+    ::setenv("WT_CONFIG_XML", kConfigPath, 1);
+  }
+};
 
 class FuzzWebSocketResource : public Wt::WWebSocketResource {
 public:
@@ -62,6 +104,9 @@ public:
  * One server for the whole fuzzer process; the resource is bound to /ws.
  */
 struct Server {
+  /* Must be declared before `server`: initialization order makes the
+   * config file exist before the WServer constructor reads it. */
+  WsConfigWriter wsConfig_;
   Wt::WServer server;
   FuzzWebSocketResource resource;
   bool ok = false;
@@ -69,7 +114,8 @@ struct Server {
 
   Server()
     : server("", {"--docroot=/", "--http-address=127.0.0.1",
-                  "--http-port=0", "--threads=2"})
+                  "--http-port=0", "--threads=2",
+                  std::string("--config=") + kConfigPath})
   {
     try {
       server.addResource(
