@@ -144,6 +144,11 @@ BOOST_AUTO_TEST_CASE( length_test_constructors )
     Wt::WLength s("100pn");
     BOOST_REQUIRE(s.isAuto());
   }
+
+  for (const char *invalid : {"nanpx", "infpx", "-infem", "1e999px", "0x10px"}) {
+    Wt::WLength s(invalid);
+    BOOST_REQUIRE(s.isAuto());
+  }
 }
 
 BOOST_AUTO_TEST_CASE( length_test_css_text )
