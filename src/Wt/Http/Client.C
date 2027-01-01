@@ -19,6 +19,7 @@
 #include "web/WebSession.h"
 #include "web/WebUtils.h"
 
+#include <limits>
 #include <memory>
 #include <sstream>
 #include <boost/algorithm/string.hpp>
@@ -592,16 +593,27 @@ private:
           chunkState_.parsePos = 0;
 
           break;
-        case 0:
+        case 0: {
+          int digit = -1;
           if (ch >= '0' && ch <= '9') {
-            chunkState_.size <<= 4;
-            chunkState_.size |= (ch - '0');
+            digit = ch - '0';
           } else if (ch >= 'a' && ch <= 'f') {
-            chunkState_.size <<= 4;
-            chunkState_.size |= (10 + ch - 'a');
+            digit = 10 + ch - 'a';
           } else if (ch >= 'A' && ch <= 'F') {
+            digit = 10 + ch - 'A';
+          }
+
+          if (digit >= 0) {
+            // A chunk size with more hex digits than size_t can hold
+            // would wrap around: 10000000000000000 (2^64) became 0,
+            // which is the terminating chunk, so the body was silently
+            // truncated. Treat it as a protocol error instead.
+            if (chunkState_.size
+                > (std::numeric_limits<std::size_t>::max)() >> 4) {
+              chunkState_.state = ChunkState::State::Error; return;
+            }
             chunkState_.size <<= 4;
-            chunkState_.size |= (10 + ch - 'A');
+            chunkState_.size |= static_cast<std::size_t>(digit);
           } else if (ch == '\r') {
             chunkState_.parsePos = 2;
           } else if (ch == ';') {
@@ -611,6 +623,7 @@ private:
           }
 
           break;
+        }
         case 1:
           /* Ignoring extensions and syntax for now */
           if (ch == '\r')
