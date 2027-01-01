@@ -11,6 +11,7 @@
 
 #include "WebUtils.h"
 
+#include <cmath>
 #include <cstring>
 #include <boost/algorithm/string.hpp>
 
@@ -67,9 +68,14 @@ void WLength::parseCssString(const char *s)
   Utils::stringToDouble(s, &end, value_);
 #endif
 
-  if (s == end) {
+  const std::string numeric = keyword.substr(
+      (!keyword.empty() && (keyword[0] == '+' || keyword[0] == '-')) ? 1 : 0);
+  const bool hexFloat = numeric.size() >= 2 && numeric[0] == '0' &&
+                        (numeric[1] == 'x' || numeric[1] == 'X');
+  if (s == end || !std::isfinite(value_) || hexFloat) {
     LOG_ERROR("cannot parse CSS length: '" << s << "'");
     auto_ = true;
+    value_ = -1;
     return;
   }
 
