@@ -178,4 +178,24 @@ BOOST_AUTO_TEST_CASE( json_test_negative_infinity )
   BOOST_REQUIRE(obj2 == reconstructed);
 }
 
+
+BOOST_AUTO_TEST_CASE( json_generate_control_characters )
+{
+  Json::Object initial;
+  Json::parse("{ \"k\" : \"a\\u0000b\\u0001\\b\\f\" }", initial);
+
+  std::string generated = Json::serialize(initial);
+
+  // The NUL must not truncate the string, and no control character
+  // may be written out raw.
+  BOOST_REQUIRE(generated.find("\\u0000") != std::string::npos);
+  BOOST_REQUIRE(generated.find("\\u0001") != std::string::npos);
+  BOOST_REQUIRE(generated.find('\\0') == std::string::npos);
+  BOOST_REQUIRE(generated.find('\\x01') == std::string::npos);
+
+  Json::Object reconstructed;
+  Json::parse(generated, reconstructed);
+  BOOST_REQUIRE(initial == reconstructed);
+}
+
 #endif // JSON_PARSER

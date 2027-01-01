@@ -7,6 +7,7 @@
 #include "WebUtils.h"
 
 #include <cmath>
+#include <cstdio>
 #include <limits>
 
 namespace Wt {
@@ -14,10 +15,32 @@ namespace Wt {
 
 void appendEscaped(const std::string& val, EscapeOStream& result)
 {
+  // Escape by length, not through EscapeOStream: its put() works on
+  // c_str(), so a string containing a NUL byte was truncated there,
+  // and control characters other than \n, \r and \t were written
+  // out raw, which is not valid JSON.
   result << "\"";
-  result.pushEscape(EscapeOStream::JsStringLiteralDQuote);
-  result << val;
-  result.popEscape();
+  for (char ch : val) {
+    unsigned char c = static_cast<unsigned char>(ch);
+    switch (c) {
+    case '"':  result << "\\\""; break;
+    case '\\': result << "\\\\"; break;
+    case '\b': result << "\\b"; break;
+    case '\f': result << "\\f"; break;
+    case '\n': result << "\\n"; break;
+    case '\r': result << "\\r"; break;
+    case '\t': result << "\\t"; break;
+    default:
+      if (c < 0x20) {
+        char buf[7];
+        std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+        result << buf;
+      } else {
+        result << ch;
+      }
+      break;
+    }
+  }
   result << "\"";
 }
 
